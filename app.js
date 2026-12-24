@@ -405,7 +405,8 @@ function freeBoard(p,edit){
  const f=p.free,bg=f.background==null?'':`<div class="freeBackground" style="height:${f.bgCoverage}%;--bgSize:${f.bgSize/100};--bgFit:${f.bgFit}">${pic(f.background)}</div>`
  const items=f.items.map((item,j)=>{
    const id=item.cutout&&item.cutoutId!=null?item.cutoutId:item.id,style=`--x:${item.x};--y:${item.y};--w:${item.w};--r:${item.rotate};--z:${item.z};--itemFilter:${itemFilter(item)}`
-  return edit?`<button class="freeItem" data-act="freeItem${j}" aria-label="自由照片 ${j+1}" aria-pressed="${freeTarget===j}" style="${style}">${pic(id)}</button>`:`<span class="freeItem" style="${style}">${pic(id)}</span>`
+  const delStyle=style+`;--deleteX:${item.w*.42}cqw;--deleteY:${item.w*-.62}cqw`
+  return edit?`<button class="freeItem" data-act="freeItem${j}" aria-label="自由照片 ${j+1}" aria-pressed="${freeTarget===j}" style="${style}">${pic(id)}</button>${designTab==='image'&&freeTarget===j?btn('removeFreePhotoAt'+j,'×','freeDelete',`style="${delStyle}" aria-label="删除当前照片"`):''}`:`<span class="freeItem" style="${style}">${pic(id)}</span>`
  }).join('')
  const empty=edit&&!bg&&!items?btn('designImage','上传背景图或照片','slot','style="position:absolute;inset:15%;z-index:2"'):''
  return `<div class="freeBoard">${bg}${items}${empty}</div>`
@@ -522,7 +523,7 @@ function customizer(studio=false){
   if(designTarget.startsWith('extra')&&!p.extraTexts.length)designTarget='line0'
   const selected=activeText(p),item=selected.item||{text:'',...cleanTextStyle()}
   const targets=[btn('textTargetline0','地点','',`aria-pressed="${designTarget==='line0'}"`),btn('textTargetline1','说明','',`aria-pressed="${designTarget==='line1'}"`),...p.extraTexts.map((t,i)=>btn('textTargetextra'+i,'文案 '+(i+1),'',`aria-pressed="${designTarget==='extra'+i}"`))].join('')
-  body=`<div class="customBody"><section class="customCard"><h3>自定义文字</h3><p>文字可直接在左侧画布拖动；这里调整内容、颜色和大小。</p><div class="targetList">${targets}</div><textarea id="designText" class="customText" maxlength="${limit}" aria-label="文字内容">${escapeText(item.text||'')}</textarea><label>文字颜色<input id="textColor" type="color" value="${item.color||'#397288'}"><output>${item.color||'#397288'}</output></label>${rangeControl('textSize','文字大小',.5,2.5,.05,item.size??1,'×')}<div class="choiceRow">${btn('toggleTextStar',item.star===false?'不显示前置星号':'显示前置星号','','role="switch" aria-checked="'+(item.star!==false)+'" aria-pressed="'+(item.star!==false)+'"')}</div><div class="miniActions">${btn('addText','＋ 添加文案')}${btn('deleteText','删除当前文案','danger',selected.kind==='line'?'disabled':'')}</div></section><section class="customCard"><h3>地点标记</h3><p>可在地点文字前显示红色图钉。</p><div class="choiceRow">${btn('locationPin',p.locationPin?'显示图钉':'不显示图钉','','role="switch" aria-checked="'+p.locationPin+'" aria-pressed="'+p.locationPin+'"')}</div></section></div>`
+  body=`<div class="customBody"><section class="customCard"><h3>自定义文字</h3><p>文字可直接在左侧画布拖动；这里调整内容、颜色和大小。</p><div class="targetList">${targets}</div><textarea id="designText" class="customText" maxlength="${limit}" aria-label="文字内容">${escapeText(item.text||'')}</textarea><label>文字颜色<input id="textColor" type="color" value="${item.color||'#397288'}"><output>${item.color||'#397288'}</output></label>${rangeControl('textSize','文字大小',.5,2.5,.05,item.size??1,'×')}<div class="choiceRow">${btn('toggleTextStar',item.star===false?'不显示前置星号':'显示前置星号','','role="switch" aria-checked="'+(item.star!==false)+'" aria-pressed="'+(item.star!==false)+'"')}</div><div class="miniActions">${btn('syncTextStyleAll','同步当前文字颜色和大小到全部月份')}${btn('addText','＋ 添加文案')}${btn('deleteText','删除当前文案','danger',selected.kind==='line'?'disabled':'')}</div></section><section class="customCard"><h3>地点标记</h3><p>可在地点文字前显示红色图钉。</p><div class="choiceRow">${btn('locationPin',p.locationPin?'显示图钉':'不显示图钉','','role="switch" aria-checked="'+p.locationPin+'" aria-pressed="'+p.locationPin+'"')}</div></section></div>`
  }else if(designTab==='image'){
   const f=p.free,item=f.items[freeTarget]||null
   const itemButtons=f.items.map((v,i)=>btn('freeSelect'+i,'照片 '+(i+1),'',`aria-pressed="${freeTarget===i}"`)).join('')
@@ -535,7 +536,7 @@ function customizer(studio=false){
  }else{
   const item=p.elements[elementTarget]||null,items=p.elements.map((v,i)=>btn('elementSelect'+i,'元素 '+(i+1),'',`aria-pressed="${elementTarget===i}"`)).join('')
   const picker=stickerDefs.map((_,i)=>btn('addSticker'+i,`<img src="${stickerURLs[i]||''}" alt="可选元素 ${i+1}">`,'',`aria-label="添加元素 ${i+1}"`)).join('')
-  body=`<div class="customBody"><section class="customCard"><h3>已添加元素</h3><div class="targetList">${items||'<p>还没有添加小元素</p>'}</div>${item?`<div class="miniActions">${btn('removeElement','删除当前元素','danger')}</div>${rangeControl('elementSize','元素大小',3,28,.5,item.size)}${rangeControl('elementRotate','旋转角度',-180,180,1,item.rotate,'°')}<div class="miniActions">${btn('rotateElementLeft','↶ 左转 15°')}${btn('rotateElementRight','↷ 右转 15°')}</div><p>选中元素后，也可以点左侧元素旁的红色 × 直接删除。</p>`:'<p>点选下方图片即可添加，添加后可在画布中拖动。</p>'}</section><section class="customCard"><h3>添加小元素</h3><p>下面全部来自你提供的四张元素图，直接看图选择。</p><div class="elementPicker">${picker}</div></section><section class="customCard"><h3>五角星边框</h3><div class="choiceRow">${btn('starBorder',p.starBorder?'保留五角星边框':'不使用五角星边框','','role="switch" aria-checked="'+p.starBorder+'" aria-pressed="'+p.starBorder+'"')}</div></section></div>`
+  body=`<div class="customBody"><section class="customCard"><h3>已添加元素</h3><div class="targetList">${items||'<p>还没有添加小元素</p>'}</div>${item?`<div class="miniActions">${btn('removeElement','删除当前元素','danger')}</div>${rangeControl('elementSize','元素大小',3,28,.5,item.size)}${rangeControl('elementRotate','旋转角度',-180,180,1,item.rotate,'°')}<div class="miniActions">${btn('rotateElementLeft','↶ 左转 15°')}${btn('rotateElementRight','↷ 右转 15°')}</div><p>选中元素后，也可以点左侧元素旁的红色 × 直接删除。</p>`:'<p>点选下方图片即可添加，添加后可在画布中拖动。</p>'}</section><section class="customCard"><h3>添加小元素</h3><p>下面全部来自你提供的四张元素图，直接看图选择。</p><div class="elementPicker">${picker}</div></section><section class="customCard"><h3>五角星边框</h3><div class="choiceRow">${btn('starBorder',p.starBorder?'保留五角星边框':'不使用五角星边框','','role="switch" aria-checked="'+p.starBorder+'" aria-pressed="'+p.starBorder+'"')}</div><div class="miniActions">${btn('syncStarBorderAll','同步当前边框设置到全部月份')}</div></section></div>`
  }
  if(hint)body=body.replace('<div class="customBody">','<div class="customBody">'+hint)
  return `<section class="${studio?'studioSettings customizer':'full customizer'}"><header>${btn('close',studio?'退出':'返回')}<b>${m+1} 月自定义</b>${btn('doneDesign','完成')}</header>${tabbar}${body}</section>`
@@ -610,7 +611,7 @@ function frame(r,k=''){
 }
 function render(){
  const scroll=document.querySelector('.studioSettings .customBody')?.scrollTop||0
- touches.clear()
+ touches.clear();freeTouches.clear();freePinch=null;freeGesture=null
  clearTimeout(timer);seq++;busy=false
  syncTools();main.innerHTML=frame(route,modal)
  const studioBody=document.querySelector('.studioSettings .customBody')
@@ -693,6 +694,16 @@ document.onclick=e=>{
   const item=selected.kind==='line'?page(m).textStyles[selected.index]:page(m).extraTexts[selected.index]
   item.star=item.star===false;save();return render()
  }
+ if(a==='syncTextStyleAll'){
+  const selected=activeText(page(m));if(!selected.item)return
+  const source=selected.kind==='line'?page(m).textStyles[selected.index]:page(m).extraTexts[selected.index]
+  range(12).forEach(month=>{
+   const target=page(month)
+   const style=selected.kind==='line'?target.textStyles[selected.index]:target.extraTexts[selected.index]
+   if(style){style.color=source.color;style.size=source.size}
+  })
+  save();render();return toast('当前文字颜色和大小已同步到全部月份')
+ }
  if(a==='locationPin'){const p=page(m);p.locationPin=!p.locationPin;save();return render()}
  if(a==='freeToggle'){
   const p=page(m);p.free.enabled=!p.free.enabled
@@ -705,7 +716,11 @@ document.onclick=e=>{
  if(a==='removeBackground'||a==='bgNone'){page(m).free.background=null;save();return render()}
  if(a==='bgCover'||a==='bgContain'){page(m).free.bgFit=a==='bgContain'?'contain':'cover';save();return render()}
  if(a.startsWith('freeSelect')){freeTarget=n;return render()}
- if(a.startsWith('freeItem')){freeTarget=n;designTab='image';modal='design';return render()}
+ if(a.startsWith('freeItem')){
+  freeTarget=n;designTab='image'
+  if(matchMedia('(min-width:900px)').matches)modal='design'
+  return render()
+ }
  if(a==='designImage'){designTab='image';modal='design';return render()}
  if(a==='toggleCutout')return toggleItemCutout()
  if(a==='toggleOutline'){const item=page(m).free.items[freeTarget];if(!item)return;item.outline=!item.outline;save();return render()}
@@ -719,6 +734,11 @@ document.onclick=e=>{
   item.z=bounded(item.z+(a==='freeUp'?1:-1),0,30,item.z);save();return render()
  }
  if(a==='removeFreePhoto'){page(m).free.items.splice(freeTarget,1);freeTarget=Math.max(0,freeTarget-1);save();return render()}
+ if(a.startsWith('removeFreePhotoAt')){
+  const p=page(m),index=n
+  if(!Number.isInteger(index)||!p.free.items[index])return
+  p.free.items.splice(index,1);freeTarget=Math.max(0,Math.min(index,p.free.items.length-1));save();render();return toast('照片已删除')
+ }
  if(a.startsWith('calendarDay')){
   const p=page(m),day=n,set=new Set(Array.isArray(p.calendar.days)?p.calendar.days:monthInfo(m).days)
   set.has(day)?set.delete(day):set.add(day);p.calendar.days=[...set].sort((x,z)=>x-z);save();return render()
@@ -741,6 +761,11 @@ document.onclick=e=>{
   p.elements.splice(index,1);elementTarget=Math.max(0,Math.min(index,p.elements.length-1));save();render();return toast('元素已删除')
  }
  if(a==='starBorder'){const p=page(m);p.starBorder=!p.starBorder;save();return render()}
+ if(a==='syncStarBorderAll'){
+  const enabled=page(m).starBorder
+  range(12).forEach(month=>page(month).starBorder=enabled)
+  save();render();return toast('五角星边框设置已同步到全部月份')
+ }
  if(a===route)return
  if(a==='share'){if(!filled().length)return toast('请先添加照片');removeMark=false;quality=720;return go('video')}
  if(['watermark','hd','sd'].includes(a)){
@@ -801,7 +826,7 @@ document.onclick=e=>{
  }
  if(['save','friend','moments'].includes(a))toast('模拟操作 · '+b.textContent)
 }
-let freeGesture=null,textGesture=null,decorGesture=null,calendarGesture=null
+let freeGesture=null,freeTouches=new Map(),freePinch=null,textGesture=null,decorGesture=null,calendarGesture=null
 main.onpointerdown=e=>{
  const studio=studioMode()
  if(filing||tab!=='demo'||busy||(modal&&!studio)||gesture||e.button!==0)return
@@ -822,7 +847,17 @@ main.onpointerdown=e=>{
   if(!board||!item)return
   free.setPointerCapture(e.pointerId);designTab='image';freeTarget=index
   document.querySelectorAll('.freeItem[aria-pressed=true]').forEach(el=>el.setAttribute('aria-pressed','false'));free.setAttribute('aria-pressed','true')
-  freeGesture={id:e.pointerId,board,el:free,item,index,x:e.clientX,y:e.clientY,startX:item.x,startY:item.y,moved:false};return
+  freeTouches.set(e.pointerId,{index,x:e.clientX,y:e.clientY})
+  const active=[...freeTouches.values()].filter(v=>v.index===index)
+  if(active.length>=2){
+   const points=[...freeTouches.entries()].filter(([,v])=>v.index===index).slice(-2).map(([,v])=>v)
+   const a=points[0],b=points[1],dx=b.x-a.x,dy=b.y-a.y
+   freeGesture=null
+   freePinch={index,board,el:free,item,startDistance:Math.max(1,Math.hypot(dx,dy)),startCenter:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},startX:item.x,startY:item.y,startW:item.w,moved:false}
+  }else{
+   freeGesture={id:e.pointerId,board,el:free,item,index,x:e.clientX,y:e.clientY,startX:item.x,startY:item.y,moved:false}
+  }
+  return
  }
  const decor=e.target.closest('.decor[data-act]')
  if(studio&&decor){
@@ -849,6 +884,18 @@ main.onpointermove=e=>{
   if(Math.hypot(e.clientX-g.x,e.clientY-g.y)>3)g.moved=true
   g.item.x=Math.round(bounded(g.startX+dx,-45,45,g.startX));g.item.y=Math.round(bounded(g.startY+dy,-45,45,g.startY))
   g.el.style.setProperty('--moveX',g.item.x);g.el.style.setProperty('--moveY',g.item.y);return
+ }
+ if(freePinch&&freeTouches.has(e.pointerId)&&freeTouches.get(e.pointerId).index===freePinch.index){
+  freeTouches.set(e.pointerId,{index:freePinch.index,x:e.clientX,y:e.clientY})
+  const points=[...freeTouches.entries()].filter(([,v])=>v.index===freePinch.index).slice(-2).map(([,v])=>v)
+  if(points.length<2)return
+  const [a,b]=points,dx=b.x-a.x,dy=b.y-a.y,dist=Math.max(1,Math.hypot(dx,dy)),center={x:(a.x+b.x)/2,y:(a.y+b.y)/2}
+  const g=freePinch,r=g.board.getBoundingClientRect()
+  if(Math.hypot(center.x-g.startCenter.x,center.y-g.startCenter.y)>3||Math.abs(dist-g.startDistance)>3)g.moved=true
+  g.item.w=Math.round(bounded(g.startW*dist/g.startDistance,8,100,g.startW))
+  g.item.x=Math.round(bounded(g.startX+(center.x-g.startCenter.x)/r.width*100,0,100,g.startX))
+  g.item.y=Math.round(bounded(g.startY+(center.y-g.startCenter.y)/r.height*100,0,100,g.startY))
+  g.el.style.setProperty('--w',g.item.w);g.el.style.setProperty('--x',g.item.x);g.el.style.setProperty('--y',g.item.y);return
  }
  if(freeGesture&&freeGesture.id===e.pointerId){
   const g=freeGesture,r=g.board.getBoundingClientRect(),dx=(e.clientX-g.x)/r.width*100,dy=(e.clientY-g.y)/r.height*100
@@ -882,7 +929,17 @@ function finish(e){
   if(moved){ignore=performance.now()+260;save();render();toast('文字位置已保存')}else render()
   return
  }
+ if(freePinch&&freeTouches.has(e.pointerId)&&freeTouches.get(e.pointerId).index===freePinch.index){
+  freeTouches.delete(e.pointerId)
+  const moved=freePinch.moved
+  if(freeTouches.size<2){
+   freePinch=null
+   if(moved){ignore=performance.now()+260;save();render();toast('照片大小和位置已保存')}else render()
+  }
+  return
+ }
  if(freeGesture&&freeGesture.id===e.pointerId){
+  freeTouches.delete(e.pointerId)
   const moved=freeGesture.moved;freeGesture=null
   if(moved){ignore=performance.now()+260;save();render();toast('照片位置已保存')}else render()
   return
@@ -990,7 +1047,7 @@ function replaceCreative(){
   save();render();toast('照片已替换，位置、大小和旋转已保留')
  })
 }
-async function makeCutout(id){
+async function makeCutoutPrimary(id){
  const response=await fetch(url(id));if(!response.ok)throw Error()
  const source=await createImageBitmap(await response.blob()),max=900,scale=Math.min(1,max/Math.max(source.width,source.height))
  const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(source.width*scale));canvas.height=Math.max(1,Math.round(source.height*scale))
@@ -1082,6 +1139,72 @@ async function makeCutout(id){
  const out=document.createElement('canvas');out.width=x1-x0;out.height=y1-y0;out.getContext('2d').drawImage(canvas,x0,y0,out.width,out.height,0,0,out.width,out.height)
  const blob=await new Promise((resolve,reject)=>out.toBlob(value=>value?resolve(value):reject(Error()),'image/png'))
  return {id:await registerPhoto(blob),removed:Math.round(removed*100)}
+}
+async function makeCutoutFallback(id){
+ const response=await fetch(url(id));if(!response.ok)throw Error()
+ const source=await createImageBitmap(await response.blob()),max=900,scale=Math.min(1,max/Math.max(source.width,source.height))
+ const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(source.width*scale));canvas.height=Math.max(1,Math.round(source.height*scale))
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(source,0,0,canvas.width,canvas.height);source.close()
+ const image=ctx.getImageData(0,0,canvas.width,canvas.height),data=image.data,w=canvas.width,h=canvas.height,n=w*h
+ if(w<8||h<8)throw Error()
+ const stride=Math.max(1,Math.floor(Math.min(w,h)/120)),samples=[]
+ const take=(x,y)=>{const k=(y*w+x)*4;samples.push([data[k],data[k+1],data[k+2]])}
+ for(let x=0;x<w;x+=stride){take(x,0);take(x,h-1)}
+ for(let y=stride;y<h-1;y+=stride){take(0,y);take(w-1,y)}
+ const centers=range(Math.min(5,Math.max(2,samples.length))).map(i=>samples[Math.floor(i*samples.length/Math.min(5,Math.max(2,samples.length)))].slice())
+ for(let pass=0;pass<7;pass++){
+  const sums=centers.map(()=>[0,0,0,0])
+  for(const rgb of samples){
+   let best=0,score=Infinity
+   centers.forEach((c,i)=>{const d=(rgb[0]-c[0])**2+(rgb[1]-c[1])**2+(rgb[2]-c[2])**2;if(d<score){score=d;best=i}})
+   sums[best][0]+=rgb[0];sums[best][1]+=rgb[1];sums[best][2]+=rgb[2];sums[best][3]++
+  }
+  sums.forEach((s,i)=>{if(s[3])centers[i]=[s[0]/s[3],s[1]/s[3],s[2]/s[3]]})
+ }
+ const dist=new Uint8Array(n),edgeDist=[]
+ for(let i=0;i<n;i++){
+  const k=i*4,r=data[k],g=data[k+1],b=data[k+2]
+  let best=255
+  for(const c of centers)best=Math.min(best,Math.sqrt(((r-c[0])**2+(g-c[1])**2+(b-c[2])**2)/3))
+  dist[i]=Math.min(255,Math.round(best))
+ }
+ for(let x=0;x<w;x+=stride){edgeDist.push(dist[x],dist[(h-1)*w+x])}
+ for(let y=stride;y<h-1;y+=stride){edgeDist.push(dist[y*w],dist[y*w+w-1])}
+ edgeDist.sort((a,b)=>a-b)
+ const percentile=edgeDist[Math.min(edgeDist.length-1,Math.floor(edgeDist.length*.86))]||28
+ const threshold=Math.max(28,Math.min(68,Math.round(percentile*1.32)))
+ const background=new Uint8Array(n),queue=new Int32Array(n);let head=0,tail=0
+ const push=(index,from=-1)=>{
+  if(background[index])return
+  if(from>=0){
+   const a=from*4,b=index*4,local=Math.sqrt(((data[a]-data[b])**2+(data[a+1]-data[b+1])**2+(data[a+2]-data[b+2])**2)/3)
+   if(dist[index]>threshold+16||local>46)return
+  }else if(dist[index]>threshold+16)return
+  background[index]=1;queue[tail++]=index
+ }
+ for(let x=0;x<w;x++){push(x);push((h-1)*w+x)}
+ for(let y=1;y<h-1;y++){push(y*w);push(y*w+w-1)}
+ while(head<tail){
+  const index=queue[head++],x=index%w,y=(index/w)|0
+  if(x)push(index-1,index);if(x<w-1)push(index+1,index);if(y)push(index-w,index);if(y<h-1)push(index+w,index)
+ }
+ const removed=background.reduce((sum,v)=>sum+v,0)/n
+ if(removed<.04||removed>.94)throw Error('uncertain fallback')
+ let left=w,top=h,right=-1,bottom=-1
+ for(let i=0;i<n;i++){
+  const alpha=background[i]?0:255;data[i*4+3]=alpha
+  if(alpha){const x=i%w,y=(i/w)|0;left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y)}
+ }
+ if(right<left||bottom<top)throw Error()
+ const pad=5,x0=Math.max(0,left-pad),y0=Math.max(0,top-pad),x1=Math.min(w,right+pad+1),y1=Math.min(h,bottom+pad+1)
+ const out=document.createElement('canvas');out.width=x1-x0;out.height=y1-y0;out.getContext('2d').drawImage(canvas,x0,y0,out.width,out.height,0,0,out.width,out.height)
+ const blob=await new Promise((resolve,reject)=>out.toBlob(value=>value?resolve(value):reject(Error()),'image/png'))
+ return {id:await registerPhoto(blob),removed:Math.round(removed*100)}
+}
+async function makeCutout(id){
+ try{return await makeCutoutPrimary(id)}catch(primaryError){
+  try{return await makeCutoutFallback(id)}catch(fallbackError){throw primaryError}
+ }
 }
 async function toggleItemCutout(){
  const item=page(m).free.items[freeTarget];if(!item)return
