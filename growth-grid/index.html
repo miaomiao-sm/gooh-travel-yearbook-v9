@@ -293,7 +293,16 @@ async function encode(cells,canvas,progress,signal){
     if(signal.aborted)throw new DOMException('已取消','AbortError')
     progress(.08,'正在启动视频编码')
     const outputFps=mobileMode?24:30
-    stream=canvas.captureStream(outputFps)
+    // 用手动 requestFrame 锁定每一帧。直接使用 captureStream(fps) 时，
+    // 浏览器可能在画布正在重绘时抓到半帧，导出后会出现重复色块/花屏。
+    // 不支持 requestFrame 的浏览器仍回退到普通 captureStream。
+    stream=canvas.captureStream(0)
+    const track=stream.getVideoTracks()[0]
+    const canRequestFrame=typeof track?.requestFrame==='function'
+    if(!canRequestFrame){
+      stream.getTracks().forEach(item=>item.stop())
+      stream=canvas.captureStream(outputFps)
+    }
     recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:mobileMode?2500000:canvas.width>1080?9000000:5000000})
     const chunks=[],result=new Promise((resolve,reject)=>{
       recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)}
@@ -301,14 +310,17 @@ async function encode(cells,canvas,progress,signal){
       recorder.onerror=()=>reject(Error('视频编码失败，请重试'))
     })
     recorder.start(250)
+    const frameCount=Math.max(1,Math.ceil(total*outputFps))
     const started=performance.now()
-    while(true){
+    for(let i=0;i<frameCount;i++){
       if(signal.aborted)throw new DOMException('已取消','AbortError')
-      const seconds=(performance.now()-started)/1000
-      const frame=Math.min(totalFrames-1,Math.floor(seconds*30))
-      compose(canvas,cells,frame,sources);progress(.08+.9*Math.min(1,seconds/total),'正在合成动画')
-      if(seconds>=total)break
-      await new Promise(requestAnimationFrame)
+      const frame=Math.min(totalFrames-1,Math.floor(i*30/outputFps))
+      compose(canvas,cells,frame,sources)
+      if(canRequestFrame)track.requestFrame()
+      progress(.08+.9*((i+1)/frameCount),'正在合成动画')
+      const next=started+(i+1)*1000/outputFps
+      const wait=Math.max(0,next-performance.now())
+      if(wait)await new Promise(resolve=>setTimeout(resolve,wait))
     }
     recorder.stop()
     const blob=await withTimeout(result,20000,'视频封装超时，请重试')
@@ -386,6 +398,8 @@ function compose(canvas,cells,frame=Infinity,sources){
   const ctx=canvas.getContext('2d',{alpha:false})
   const cols=cells.length===1?1:3
   const w=canvas.width/cols,h=canvas.height/cols
+  // 每一帧从干净画布开始，避免浏览器录制画布时残留上一帧的像素。
+  ctx.clearRect(0,0,canvas.width,canvas.height)
   ctx.imageSmoothingQuality=frame===Infinity?'high':'low'
   cells.forEach((cell,i)=>{
     ctx.save()
