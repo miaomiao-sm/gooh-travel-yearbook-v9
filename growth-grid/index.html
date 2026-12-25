@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>拾光格 · 九宫格动画编辑器</title>
+<script>if(/\/src\/editor\.html$/i.test(location.pathname.replaceAll('\\','/')))location.replace('../web-dist/index.html')</script>
 <style>*{box-sizing:border-box}
 :root{--ink:#202d29;--muted:#73807a;--line:#e2e7e3;--pale:#e4f3ec;--green:#137457;--side:clamp(268px,22vw,336px);font:14px/1.5 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;color:var(--ink)}
 body,h2,h3,p{margin:0}
@@ -30,6 +31,7 @@ header{height:72px;padding:0 26px;border-bottom:1px solid var(--line);gap:4px}
 #status:before{content:'';display:inline-block;width:7px;height:7px;background:#52ab85;border-radius:50%;margin-right:7px;vertical-align:1px}
 #status.error:before{background:#e19c36}
 #export{margin-left:14px}
+#drafts{margin-left:6px;color:var(--green)}
 main{height:calc(100dvh - 72px);display:grid;grid-template-columns:var(--side) minmax(0,1fr) var(--side)}
 aside{padding:24px clamp(16px,1.5vw,26px);overflow:auto;scrollbar-width:thin;scrollbar-color:#d6dfd9 transparent}
 aside>*{flex-shrink:0}
@@ -96,6 +98,15 @@ dialog p{margin-top:14px}
 .choice span{flex:1}
 .choice small{display:block;margin-top:5px}
 .choice svg:first-child{color:var(--green);width:24px;height:24px}
+.draftSave{display:flex;gap:8px;margin:18px 0}
+.draftSave input{min-width:0;flex:1;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+#draftList{display:grid;gap:9px;max-height:48vh;overflow:auto}
+.draftEmpty{padding:26px 10px;text-align:center;color:var(--muted);background:#f5f7f5;border-radius:12px}
+.draftItem{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:7px;padding:10px;border:1px solid var(--line);border-radius:12px}
+.draftItem div{min-width:0}
+.draftItem b,.draftItem small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.draftItem button{border:1px solid var(--line);font-size:12px}
+.draftItem .danger{color:#b84b42}
 .footer{justify-content:flex-end;gap:10px;margin-top:22px}
 #cropBox{margin:18px 0;background:#eff2f0;border-radius:8px;overflow:hidden}
 #crop{cursor:grab;touch-action:none;max-height:49vh;object-fit:contain}
@@ -108,6 +119,7 @@ progress{display:block;width:100%;margin:22px auto;accent-color:var(--green)}
 @media(max-width:1050px){:root{--side:248px}aside{padding:16px 13px}.actions button{font-size:12px}}
 @media(max-width:900px){
 header{height:60px;padding:0 12px}.appname,#status{display:none}.brand{font-size:18px;gap:6px}.brand svg{width:28px}
+#drafts{font-size:0;padding:9px}#drafts svg{width:20px;height:20px}
 #export{margin-left:4px;padding:9px 12px;font-size:13px}
 main{height:auto;display:flex;flex-direction:column}
 .workspace{order:-2;height:clamp(460px,70svh,800px);padding:12px;gap:12px}
@@ -135,6 +147,7 @@ aside{padding:18px;overflow:visible}
   <span id="status">正在加载素材…</span>
   <button id="undo" title="撤销 (Ctrl+Z)" disabled><i data-i="undo"></i></button>
   <button id="redo" title="重做 (Ctrl+Y)" disabled><i data-i="redo"></i></button>
+  <button id="drafts" title="打开草稿箱"><i data-i="archive"></i>草稿箱</button>
   <button id="export" class="primary"><i data-i="download"></i>导出作品</button>
 </header>
 <main>
@@ -181,6 +194,12 @@ aside{padding:18px;overflow:visible}
   <p>在照片上拖动可调整显示区域。</p>
   <div class="row footer"><button data-close>取消</button><button class="primary" id="apply">应用构图</button></div>
 </dialog>
+<dialog id="draftDialog">
+  <div class="row"><h2>草稿箱</h2><div class="fill"></div><button data-close title="关闭"><i data-i="close"></i></button></div>
+  <p>页面会持续自动保存。你也可以把当前作品另存为一个草稿版本。</p>
+  <div class="draftSave"><input id="draftName" maxlength="30" placeholder="草稿名称（可选）"><button class="primary" id="saveDraft">保存当前草稿</button></div>
+  <div id="draftList"></div>
+</dialog>
 <dialog id="output">
   <div class="row"><h2>导出作品</h2><div class="fill"></div><button data-close title="关闭"><i data-i="close"></i></button></div>
   <div id="scope" class="filters"><button>九宫格</button><button>当前单张</button></div>
@@ -191,32 +210,44 @@ aside{padding:18px;overflow:visible}
 <dialog id="progress"><h2 id="progressLabel">正在合成</h2><progress max="1" value="0"></progress><button id="cancel">取消导出</button></dialog>
 <div id="loading">正在准备动画和照片…</div>
 <div role="status" id="toast" hidden></div>
-<script>const library={"templates":[{"id":"01-tree","title":"星愿树","slots":[{"cx":362,"cy":612,"width":203,"height":178,"angle":-4,"startSeconds":2.98,"fromX":364,"fromY":484,"sample":1},{"cx":722,"cy":610,"width":238,"height":169,"angle":3,"startSeconds":3.25,"fromX":718,"fromY":479,"sample":0},{"cx":245,"cy":887,"width":259,"height":185,"angle":-3,"startSeconds":2.19,"fromX":248,"fromY":729,"sample":2},{"cx":830,"cy":878,"width":202,"height":212,"angle":4,"startSeconds":2.48,"fromX":832,"fromY":720,"sample":3},{"cx":373,"cy":1127,"width":238,"height":167,"angle":3,"startSeconds":1.36,"fromX":392,"fromY":997,"sample":4},{"cx":743,"cy":1130,"width":216,"height":194,"angle":-4,"startSeconds":1.67,"fromX":745,"fromY":967,"sample":5}],"paper":false,"clock":false,"frameCount":165,"video":"media/01-tree.mp4","still":"media/01-tree-final.jpg"},{"id":"02-deer","title":"小鹿来信","slots":[{"cx":272,"cy":452,"width":225,"height":176,"angle":-4,"startSeconds":3.19,"fromX":284,"fromY":387,"sample":1},{"cx":817,"cy":425,"width":239,"height":185,"angle":4,"startSeconds":3.54,"fromX":792,"fromY":362,"sample":0},{"cx":398,"cy":666,"width":220,"height":180,"angle":5,"startSeconds":2.37,"fromX":358,"fromY":666,"sample":2},{"cx":682,"cy":643,"width":207,"height":196,"angle":-4,"startSeconds":2.67,"fromX":722,"fromY":666,"sample":3},{"cx":160,"cy":846,"width":214,"height":155,"angle":-5,"startSeconds":1.86,"fromX":171,"fromY":745,"sample":4},{"cx":927,"cy":830,"width":191,"height":157,"angle":3,"startSeconds":2.09,"fromX":909,"fromY":747,"sample":5}],"paper":false,"clock":false,"frameCount":165,"video":"media/02-deer.mp4","still":"media/02-deer-final.jpg"},{"id":"03-fireworks","title":"绚烂烟火","slots":[{"cx":169,"cy":380,"width":202,"height":189,"angle":-4,"startSeconds":3.63,"fromX":274,"fromY":362,"sample":1},{"cx":815,"cy":250,"width":230,"height":160,"angle":4,"startSeconds":3.19,"fromX":767,"fromY":313,"sample":0},{"cx":382,"cy":659,"width":207,"height":182,"angle":3,"startSeconds":2.55,"fromX":302,"fromY":637,"sample":2},{"cx":630,"cy":891,"width":211,"height":178,"angle":-4,"startSeconds":2.18,"fromX":592,"fromY":886,"sample":3},{"cx":225,"cy":1024,"width":247,"height":173,"angle":-4,"startSeconds":1.49,"fromX":187,"fromY":943,"sample":4},{"cx":898,"cy":972,"width":214,"height":175,"angle":4,"startSeconds":1.85,"fromX":819,"fromY":877,"sample":5}],"paper":false,"clock":false,"frameCount":165,"video":"media/03-fireworks.mp4","still":"media/03-fireworks-final.jpg"},{"id":"02-balloons","title":"心愿气球","slots":[{"cx":212,"cy":402,"width":196,"height":184,"angle":-12.318592595312701,"sample":1,"startSeconds":3.03,"fromX":226,"fromY":468},{"cx":540,"cy":257,"width":196,"height":184,"angle":0.8021409131831525,"sample":0,"startSeconds":3.76,"fromX":540,"fromY":323},{"cx":868,"cy":430,"width":196,"height":184,"angle":11.459155902616464,"sample":2,"startSeconds":3.4,"fromX":854,"fromY":496},{"cx":360,"cy":763,"width":196,"height":184,"angle":-11.459155902616464,"sample":4,"startSeconds":2.18,"fromX":373,"fromY":829},{"cx":718,"cy":790,"width":196,"height":184,"angle":10.886198107485642,"sample":3,"startSeconds":2.59,"fromX":705,"fromY":856}],"paper":false,"clock":false,"frameCount":165,"video":"media/02-balloons.mp4","still":"media/02-balloons-final.jpg"},{"id":"06-midnight","title":"午夜时钟","slots":[{"cx":350,"cy":290,"width":223,"height":169,"angle":-4,"sample":1,"startSeconds":1.5,"fromX":350,"fromY":243},{"cx":730,"cy":290,"width":223,"height":169,"angle":4,"sample":0,"startSeconds":1.85,"fromX":730,"fromY":243},{"cx":920,"cy":619,"width":223,"height":169,"angle":3,"sample":3,"startSeconds":2.2,"fromX":920,"fromY":572},{"cx":730,"cy":948,"width":223,"height":169,"angle":4,"sample":5,"startSeconds":2.55,"fromX":730,"fromY":901},{"cx":350,"cy":948,"width":223,"height":169,"angle":-3,"sample":4,"startSeconds":2.9,"fromX":350,"fromY":901},{"cx":160,"cy":619,"width":223,"height":169,"angle":-4,"sample":2,"startSeconds":3.25,"fromX":160,"fromY":572}],"paper":false,"clock":true,"frameCount":138,"video":"media/06-midnight.mp4","still":"media/06-midnight-final.jpg"},{"id":"08-peak","title":"极光雪山","slots":[{"cx":193,"cy":401,"width":230,"height":193,"angle":-4,"sample":1,"startSeconds":3.19,"fromX":297,"fromY":488},{"cx":842,"cy":340,"width":238,"height":176,"angle":4,"sample":0,"startSeconds":3.54,"fromX":749,"fromY":436},{"cx":202,"cy":632,"width":194,"height":176,"angle":4,"sample":2,"startSeconds":2.41,"fromX":297,"fromY":698},{"cx":920,"cy":580,"width":211,"height":166,"angle":-4,"sample":3,"startSeconds":2.78,"fromX":828,"fromY":668},{"cx":317,"cy":824,"width":227,"height":157,"angle":-3,"sample":4,"startSeconds":1.68,"fromX":293,"fromY":916},{"cx":853,"cy":779,"width":203,"height":153,"angle":4,"sample":5,"startSeconds":2.02,"fromX":839,"fromY":875}],"paper":false,"clock":false,"frameCount":165,"video":"media/08-peak.mp4","still":"media/08-peak-final.jpg"},{"id":"05-whale","title":"星海鲸鱼","slots":[{"cx":369,"cy":369,"width":230,"height":189,"angle":-5,"startSeconds":3.22,"fromX":355,"fromY":216,"sample":1},{"cx":700,"cy":351,"width":225,"height":175,"angle":4,"startSeconds":3.59,"fromX":698,"fromY":209,"sample":0},{"cx":146,"cy":598,"width":196,"height":198,"angle":-4,"startSeconds":2.51,"fromX":148,"fromY":439,"sample":2},{"cx":925,"cy":578,"width":209,"height":173,"angle":5,"startSeconds":2.87,"fromX":922,"fromY":416,"sample":3},{"cx":176,"cy":878,"width":247,"height":162,"angle":3,"startSeconds":1.7,"fromX":180,"fromY":736,"sample":4},{"cx":882,"cy":817,"width":220,"height":155,"angle":-4,"startSeconds":2.1,"fromX":886,"fromY":700,"sample":5}],"paper":false,"clock":false,"frameCount":165,"video":"media/05-whale.mp4","still":"media/05-whale-final.jpg"},{"id":"10-stocking","title":"圣诞袜","slots":[{"cx":288,"cy":362,"width":223,"height":169,"angle":-6,"sample":1,"fromX":368,"fromY":284,"startSeconds":2.63},{"cx":812,"cy":347,"width":223,"height":169,"angle":5,"sample":0,"fromX":732,"fromY":272,"startSeconds":2.87},{"cx":166,"cy":630,"width":223,"height":169,"angle":4,"sample":2,"fromX":201,"fromY":547,"startSeconds":1.98},{"cx":916,"cy":608,"width":223,"height":169,"angle":-4,"sample":3,"fromX":888,"fromY":528,"startSeconds":2.2},{"cx":275,"cy":826,"width":223,"height":169,"angle":-5,"sample":4,"fromX":324,"fromY":765,"startSeconds":1.37},{"cx":828,"cy":817,"width":223,"height":169,"angle":5,"sample":5,"fromX":780,"fromY":756,"startSeconds":1.59}],"paper":false,"clock":false,"frameCount":126,"video":"media/10-stocking.mp4","still":"media/10-stocking-final.jpg"},{"id":"10-express","title":"冬日列车","slots":[{"cx":268,"cy":310,"width":245,"height":189,"angle":-4,"sample":1,"startSeconds":3.8,"fromX":346,"fromY":270},{"cx":756,"cy":229,"width":236,"height":191,"angle":4,"sample":0,"startSeconds":3.54,"fromX":727,"fromY":290},{"cx":212,"cy":571,"width":227,"height":185,"angle":3,"sample":2,"startSeconds":2.76,"fromX":299,"fromY":612},{"cx":758,"cy":477,"width":256,"height":178,"angle":-3,"sample":3,"startSeconds":3.18,"fromX":788,"fromY":522},{"cx":308,"cy":787,"width":256,"height":178,"angle":-4,"sample":4,"startSeconds":2.23,"fromX":376,"fromY":839},{"cx":754,"cy":743,"width":241,"height":182,"angle":4,"sample":5,"startSeconds":1.92,"fromX":715,"fromY":880}],"paper":false,"clock":false,"frameCount":165,"video":"media/10-express.mp4","still":"media/10-express-final.jpg"}],"samples":["media/sample-0.jpg","media/sample-1.jpg","media/sample-2.jpg","media/sample-3.jpg","media/sample-4.jpg","media/sample-5.jpg"]}</script>
+<script>const library={"templates":[{"id":"01-tree","title":"星愿树","slots":[{"cx":362,"cy":612,"width":203,"height":178,"angle":-4,"startSeconds":2.98,"fromX":364,"fromY":484,"sample":1},{"cx":722,"cy":610,"width":238,"height":169,"angle":3,"startSeconds":3.25,"fromX":718,"fromY":479,"sample":0},{"cx":245,"cy":887,"width":259,"height":185,"angle":-3,"startSeconds":2.19,"fromX":248,"fromY":729,"sample":2},{"cx":830,"cy":878,"width":202,"height":212,"angle":4,"startSeconds":2.48,"fromX":832,"fromY":720,"sample":3},{"cx":373,"cy":1127,"width":238,"height":167,"angle":3,"startSeconds":1.36,"fromX":392,"fromY":997,"sample":4},{"cx":743,"cy":1130,"width":216,"height":194,"angle":-4,"startSeconds":1.67,"fromX":745,"fromY":967,"sample":5}],"paper":false,"clock":false,"frameCount":165,"video":"media/01-tree.mp4","videoMobile":"media/01-tree-mobile.mp4","still":"media/01-tree-final.jpg"},{"id":"02-deer","title":"小鹿来信","slots":[{"cx":272,"cy":452,"width":225,"height":176,"angle":-4,"startSeconds":3.19,"fromX":284,"fromY":387,"sample":1},{"cx":817,"cy":425,"width":239,"height":185,"angle":4,"startSeconds":3.54,"fromX":792,"fromY":362,"sample":0},{"cx":398,"cy":666,"width":220,"height":180,"angle":5,"startSeconds":2.37,"fromX":358,"fromY":666,"sample":2},{"cx":682,"cy":643,"width":207,"height":196,"angle":-4,"startSeconds":2.67,"fromX":722,"fromY":666,"sample":3},{"cx":160,"cy":846,"width":214,"height":155,"angle":-5,"startSeconds":1.86,"fromX":171,"fromY":745,"sample":4},{"cx":927,"cy":830,"width":191,"height":157,"angle":3,"startSeconds":2.09,"fromX":909,"fromY":747,"sample":5}],"paper":false,"clock":false,"frameCount":165,"video":"media/02-deer.mp4","videoMobile":"media/02-deer-mobile.mp4","still":"media/02-deer-final.jpg"},{"id":"03-fireworks","title":"绚烂烟火","slots":[{"cx":169,"cy":380,"width":202,"height":189,"angle":-4,"startSeconds":3.63,"fromX":274,"fromY":362,"sample":1},{"cx":815,"cy":250,"width":230,"height":160,"angle":4,"startSeconds":3.19,"fromX":767,"fromY":313,"sample":0},{"cx":382,"cy":659,"width":207,"height":182,"angle":3,"startSeconds":2.55,"fromX":302,"fromY":637,"sample":2},{"cx":630,"cy":891,"width":211,"height":178,"angle":-4,"startSeconds":2.18,"fromX":592,"fromY":886,"sample":3},{"cx":225,"cy":1024,"width":247,"height":173,"angle":-4,"startSeconds":1.49,"fromX":187,"fromY":943,"sample":4},{"cx":898,"cy":972,"width":214,"height":175,"angle":4,"startSeconds":1.85,"fromX":819,"fromY":877,"sample":5}],"paper":false,"clock":false,"frameCount":165,"video":"media/03-fireworks.mp4","videoMobile":"media/03-fireworks-mobile.mp4","still":"media/03-fireworks-final.jpg"},{"id":"02-balloons","title":"心愿气球","slots":[{"cx":212,"cy":402,"width":196,"height":184,"angle":-12.318592595312701,"sample":1,"startSeconds":3.03,"fromX":226,"fromY":468},{"cx":540,"cy":257,"width":196,"height":184,"angle":0.8021409131831525,"sample":0,"startSeconds":3.76,"fromX":540,"fromY":323},{"cx":868,"cy":430,"width":196,"height":184,"angle":11.459155902616464,"sample":2,"startSeconds":3.4,"fromX":854,"fromY":496},{"cx":360,"cy":763,"width":196,"height":184,"angle":-11.459155902616464,"sample":4,"startSeconds":2.18,"fromX":373,"fromY":829},{"cx":718,"cy":790,"width":196,"height":184,"angle":10.886198107485642,"sample":3,"startSeconds":2.59,"fromX":705,"fromY":856}],"paper":false,"clock":false,"frameCount":165,"video":"media/02-balloons.mp4","videoMobile":"media/02-balloons-mobile.mp4","still":"media/02-balloons-final.jpg"},{"id":"06-midnight","title":"午夜时钟","slots":[{"cx":350,"cy":290,"width":223,"height":169,"angle":-4,"sample":1,"startSeconds":1.5,"fromX":350,"fromY":243},{"cx":730,"cy":290,"width":223,"height":169,"angle":4,"sample":0,"startSeconds":1.85,"fromX":730,"fromY":243},{"cx":920,"cy":619,"width":223,"height":169,"angle":3,"sample":3,"startSeconds":2.2,"fromX":920,"fromY":572},{"cx":730,"cy":948,"width":223,"height":169,"angle":4,"sample":5,"startSeconds":2.55,"fromX":730,"fromY":901},{"cx":350,"cy":948,"width":223,"height":169,"angle":-3,"sample":4,"startSeconds":2.9,"fromX":350,"fromY":901},{"cx":160,"cy":619,"width":223,"height":169,"angle":-4,"sample":2,"startSeconds":3.25,"fromX":160,"fromY":572}],"paper":false,"clock":true,"frameCount":138,"video":"media/06-midnight.mp4","videoMobile":"media/06-midnight-mobile.mp4","still":"media/06-midnight-final.jpg"},{"id":"08-peak","title":"极光雪山","slots":[{"cx":193,"cy":401,"width":230,"height":193,"angle":-4,"sample":1,"startSeconds":3.19,"fromX":297,"fromY":488},{"cx":842,"cy":340,"width":238,"height":176,"angle":4,"sample":0,"startSeconds":3.54,"fromX":749,"fromY":436},{"cx":202,"cy":632,"width":194,"height":176,"angle":4,"sample":2,"startSeconds":2.41,"fromX":297,"fromY":698},{"cx":920,"cy":580,"width":211,"height":166,"angle":-4,"sample":3,"startSeconds":2.78,"fromX":828,"fromY":668},{"cx":317,"cy":824,"width":227,"height":157,"angle":-3,"sample":4,"startSeconds":1.68,"fromX":293,"fromY":916},{"cx":853,"cy":779,"width":203,"height":153,"angle":4,"sample":5,"startSeconds":2.02,"fromX":839,"fromY":875}],"paper":false,"clock":false,"frameCount":165,"video":"media/08-peak.mp4","videoMobile":"media/08-peak-mobile.mp4","still":"media/08-peak-final.jpg"},{"id":"05-whale","title":"星海鲸鱼","slots":[{"cx":369,"cy":369,"width":230,"height":189,"angle":-5,"startSeconds":3.22,"fromX":355,"fromY":216,"sample":1},{"cx":700,"cy":351,"width":225,"height":175,"angle":4,"startSeconds":3.59,"fromX":698,"fromY":209,"sample":0},{"cx":146,"cy":598,"width":196,"height":198,"angle":-4,"startSeconds":2.51,"fromX":148,"fromY":439,"sample":2},{"cx":925,"cy":578,"width":209,"height":173,"angle":5,"startSeconds":2.87,"fromX":922,"fromY":416,"sample":3},{"cx":176,"cy":878,"width":247,"height":162,"angle":3,"startSeconds":1.7,"fromX":180,"fromY":736,"sample":4},{"cx":882,"cy":817,"width":220,"height":155,"angle":-4,"startSeconds":2.1,"fromX":886,"fromY":700,"sample":5}],"paper":false,"clock":false,"frameCount":165,"video":"media/05-whale.mp4","videoMobile":"media/05-whale-mobile.mp4","still":"media/05-whale-final.jpg"},{"id":"10-stocking","title":"圣诞袜","slots":[{"cx":288,"cy":362,"width":223,"height":169,"angle":-6,"sample":1,"fromX":368,"fromY":284,"startSeconds":2.63},{"cx":812,"cy":347,"width":223,"height":169,"angle":5,"sample":0,"fromX":732,"fromY":272,"startSeconds":2.87},{"cx":166,"cy":630,"width":223,"height":169,"angle":4,"sample":2,"fromX":201,"fromY":547,"startSeconds":1.98},{"cx":916,"cy":608,"width":223,"height":169,"angle":-4,"sample":3,"fromX":888,"fromY":528,"startSeconds":2.2},{"cx":275,"cy":826,"width":223,"height":169,"angle":-5,"sample":4,"fromX":324,"fromY":765,"startSeconds":1.37},{"cx":828,"cy":817,"width":223,"height":169,"angle":5,"sample":5,"fromX":780,"fromY":756,"startSeconds":1.59}],"paper":false,"clock":false,"frameCount":126,"video":"media/10-stocking.mp4","videoMobile":"media/10-stocking-mobile.mp4","still":"media/10-stocking-final.jpg"},{"id":"10-express","title":"冬日列车","slots":[{"cx":268,"cy":310,"width":245,"height":189,"angle":-4,"sample":1,"startSeconds":3.8,"fromX":346,"fromY":270},{"cx":756,"cy":229,"width":236,"height":191,"angle":4,"sample":0,"startSeconds":3.54,"fromX":727,"fromY":290},{"cx":212,"cy":571,"width":227,"height":185,"angle":3,"sample":2,"startSeconds":2.76,"fromX":299,"fromY":612},{"cx":758,"cy":477,"width":256,"height":178,"angle":-3,"sample":3,"startSeconds":3.18,"fromX":788,"fromY":522},{"cx":308,"cy":787,"width":256,"height":178,"angle":-4,"sample":4,"startSeconds":2.23,"fromX":376,"fromY":839},{"cx":754,"cy":743,"width":241,"height":182,"angle":4,"sample":5,"startSeconds":1.92,"fromX":715,"fromY":880}],"paper":false,"clock":false,"frameCount":165,"video":"media/10-express.mp4","videoMobile":"media/10-express-mobile.mp4","still":"media/10-express-final.jpg"}],"samples":["media/sample-0.jpg","media/sample-1.jpg","media/sample-2.jpg","media/sample-3.jpg","media/sample-4.jpg","media/sample-5.jpg"]}</script>
 <script>const mediaCache=new Map()
-const waitEvent=(target,name,error='媒体加载失败')=>new Promise((resolve,reject)=>{
+const mobileMode=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||matchMedia('(max-width:700px)').matches
+const withTimeout=(promise,ms,message)=>new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>reject(Error(message)),ms)
+  Promise.resolve(promise).then(
+    value=>{clearTimeout(timer);resolve(value)},
+    error=>{clearTimeout(timer);reject(error)}
+  )
+})
+const waitEvent=(target,name,error='媒体加载失败',timeout=15000)=>new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>{cleanup();reject(Error(error+'（加载超时）'))},timeout)
   const done=()=>{cleanup();resolve()},fail=()=>{cleanup();reject(Error(error))}
-  const cleanup=()=>{target.removeEventListener(name,done);target.removeEventListener('error',fail)}
+  const cleanup=()=>{clearTimeout(timer);target.removeEventListener(name,done);target.removeEventListener('error',fail)}
   target.addEventListener(name,done,{once:true});target.addEventListener('error',fail,{once:true})
 })
-async function mediaFor(t){
-  if(mediaCache.has(t.id))return mediaCache.get(t.id)
+async function mediaFor(t,compact=false){
+  const cacheKey=t.id+(compact?':compact':':full')
+  if(mediaCache.has(cacheKey))return mediaCache.get(cacheKey)
   const promise=(async()=>{
     const video=document.createElement('video')
-    video.src=t.video;video.muted=true;video.playsInline=true;video.preload='auto'
+    video.src=compact&&t.videoMobile?t.videoMobile:t.video
+    video.muted=true;video.playsInline=true;video.preload='auto'
     video.setAttribute('playsinline','');video.setAttribute('webkit-playsinline','')
     video.load()
     if(video.readyState<2)await waitEvent(video,'loadeddata','动画素材加载失败，请检查网络后重试')
     return video
-  })().catch(error=>{mediaCache.delete(t.id);throw error})
-  mediaCache.set(t.id,promise)
+  })().catch(error=>{mediaCache.delete(cacheKey);throw error})
+  mediaCache.set(cacheKey,promise)
   return promise
 }
 function session(cells){
   const types=[...new Set(cells.map(template))]
+  const compact=mobileMode||cells.length>1
   let videos=new Map(),closed=false
   const prepare=async()=>{
     if(videos.size)return videos
-    const pairs=await Promise.all(types.map(async t=>[t,await mediaFor(t)]))
+    const pairs=await Promise.all(types.map(async t=>[t,await mediaFor(t,compact)]))
     if(closed)throw new DOMException('停止','AbortError')
     videos=new Map(pairs);return videos
   }
@@ -233,13 +264,13 @@ function session(cells){
     async seek(seconds){
       const map=await prepare()
       map.forEach(video=>video.pause())
-      await Promise.all([...map.values()].map(video=>seekOne(video,seconds)))
+    await withTimeout(Promise.all([...map.values()].map(video=>seekOne(video,seconds))),12000,'动画定位超时，请重试')
       return map
     },
     async play(seconds){
       const map=await prepare()
-      await Promise.all([...map.values()].map(video=>seekOne(video,seconds)))
-      await Promise.all([...map.values()].map(video=>video.play()))
+      await withTimeout(Promise.all([...map.values()].map(video=>seekOne(video,seconds))),12000,'动画定位超时，请重试')
+      await withTimeout(Promise.all([...map.values()].map(video=>video.play())),12000,'动画启动超时，请重试')
       return map
     },
     close(){
@@ -253,32 +284,40 @@ async function encode(cells,canvas,progress,signal){
   const mime=['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm']
     .find(type=>MediaRecorder.isTypeSupported(type))
   if(!mime)throw Error('当前浏览器没有可用的视频编码器')
-  const run=session(cells),sources=await run.play(0),stream=canvas.captureStream(30)
-  const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:canvas.width>1080?9000000:5000000})
-  const chunks=[],result=new Promise((resolve,reject)=>{
-    recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)}
-    recorder.onstop=()=>resolve(new Blob(chunks,{type:mime}))
-    recorder.onerror=()=>reject(Error('视频编码失败，请重试'))
-  })
+  const run=session(cells)
+  let stream,recorder
   const totalFrames=lengthOf(cells),total=totalFrames/30
   try{
+    progress(.02,'正在加载动画素材')
+    const sources=await withTimeout(run.play(0),30000,'动画素材准备超时，请检查网络后重试')
+    if(signal.aborted)throw new DOMException('已取消','AbortError')
+    progress(.08,'正在启动视频编码')
+    const outputFps=mobileMode?24:30
+    stream=canvas.captureStream(outputFps)
+    recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:mobileMode?2500000:canvas.width>1080?9000000:5000000})
+    const chunks=[],result=new Promise((resolve,reject)=>{
+      recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)}
+      recorder.onstop=()=>resolve(new Blob(chunks,{type:mime}))
+      recorder.onerror=()=>reject(Error('视频编码失败，请重试'))
+    })
     recorder.start(250)
     const started=performance.now()
     while(true){
       if(signal.aborted)throw new DOMException('已取消','AbortError')
       const seconds=(performance.now()-started)/1000
       const frame=Math.min(totalFrames-1,Math.floor(seconds*30))
-      compose(canvas,cells,frame,sources);progress(Math.min(1,seconds/total))
+      compose(canvas,cells,frame,sources);progress(.08+.9*Math.min(1,seconds/total),'正在合成动画')
       if(seconds>=total)break
       await new Promise(requestAnimationFrame)
     }
     recorder.stop()
-    const blob=await result
+    const blob=await withTimeout(result,20000,'视频封装超时，请重试')
+    progress(1,'正在完成视频')
     if(!blob.size)throw Error('生成的视频为空，请重试')
     return blob
   }finally{
-    if(recorder.state==='recording')recorder.stop()
-    stream.getTracks().forEach(track=>track.stop())
+    if(recorder?.state==='recording')recorder.stop()
+    stream?.getTracks().forEach(track=>track.stop())
     run.close()
   }
 }
@@ -347,7 +386,7 @@ function compose(canvas,cells,frame=Infinity,sources){
   const ctx=canvas.getContext('2d',{alpha:false})
   const cols=cells.length===1?1:3
   const w=canvas.width/cols,h=canvas.height/cols
-  ctx.imageSmoothingQuality=frame===Infinity?'high':'medium'
+  ctx.imageSmoothingQuality=frame===Infinity?'high':'low'
   cells.forEach((cell,i)=>{
     ctx.save()
     ctx.translate((i%cols)*w,Math.floor(i/cols)*h)
@@ -373,7 +412,8 @@ const paths={
   left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',close:'M5 5l14 14M19 5 5 19',
   swap:'M3 8h17l-4-4 M21 16H4l4 4',crop:'M7 3v14h14M3 7h14v14',
   play:'M6 4l13 8-13 8z',pause:'M7 5h3v14H7z M14 5h3v14h-3z',end:'M4 5l10 7-10 7z M19 5v14',
-  image:'M3 3h18v18H3z M3 17l5-5 4 4 4-6 5 6 M9 8h.1'
+  image:'M3 3h18v18H3z M3 17l5-5 4 4 4-6 5 6 M9 8h.1',
+  archive:'M4 7h16v13H4z M3 3h18v4H3z M9 11h6'
 }
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="'+(['play','pause'].includes(k)?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'
 document.querySelectorAll('i[data-i]').forEach(e=>e.outerHTML=icon(e.dataset.i))
@@ -388,6 +428,7 @@ function error(e){
   console.error(e);notify(e.message||'操作未完成，请重试')
 }
 const original=key=>({key,x:.5,y:.5,zoom:1})
+const cloneCells=value=>typeof structuredClone==='function'?structuredClone(value):JSON.parse(JSON.stringify(value))
 const makeCell=(t,shift=0)=>({id:t.id,photos:samples.map((_,i)=>original('s'+(((t.slots[i]?.sample??i)+shift)%samples.length)))})
 let cells=Array.from({length:9},(_,i)=>makeCell(templates[i%templates.length],i))
 let index=0,slot=0,single=false,db,filter=0,undo=[],redo=[],busy=false
@@ -436,8 +477,93 @@ function save(){
     tx.onabort=()=>saveStatus(false)
   }catch{saveStatus(false)}
 }
+const requestResult=request=>new Promise((resolve,reject)=>{
+  request.onsuccess=()=>resolve(request.result)
+  request.onerror=()=>reject(request.error)
+})
+function draftPayload(name=''){
+  const keys=new Set(cells.flatMap(cell=>cell.photos.map(photo=>photo.key)))
+  const pics=[]
+  for(const [key,file] of files)if(!key.startsWith('s')&&keys.has(key))pics.push([key,file.url])
+  return {name:name.trim(),createdAt:Date.now(),cells:cloneCells(cells),pics}
+}
+async function draftRecords(){
+  if(!db)return []
+  const tx=db.transaction('draft')
+  const store=tx.objectStore('draft')
+  const [keys,values]=await Promise.all([requestResult(store.getAllKeys()),requestResult(store.getAll())])
+  return keys.map((key,i)=>({key,value:values[i]}))
+    .filter(record=>String(record.key).startsWith('saved:'))
+    .sort((a,b)=>(b.value.createdAt||0)-(a.value.createdAt||0))
+}
+async function applyDraft(saved){
+  stop()
+  for(const key of [...files.keys()])if(!key.startsWith('s'))files.delete(key)
+  await Promise.all((saved.pics||[]).map(async ([key,url])=>files.set(key,{url,img:await loadImage(url)})))
+  cells=saved.cells.map((cell,i)=>({...cell,id:byId.has(cell.id)?cell.id:templates[i%templates.length].id}))
+  undo=[];redo=[];index=0;slot=0;single=false
+  refresh();save()
+}
+async function renderDrafts(){
+  const holder=$('draftList')
+  holder.replaceChildren()
+  const records=await draftRecords()
+  if(!records.length){
+    const empty=document.createElement('div')
+    empty.className='draftEmpty';empty.textContent='还没有手动保存的草稿'
+    holder.append(empty);return
+  }
+  records.forEach(record=>{
+    const item=document.createElement('div'),meta=document.createElement('div')
+    const title=document.createElement('b'),time=document.createElement('small')
+    const open=document.createElement('button'),remove=document.createElement('button')
+    item.className='draftItem'
+    title.textContent=record.value.name||'未命名草稿'
+    time.textContent=new Date(record.value.createdAt).toLocaleString()
+    meta.append(title,time)
+    open.textContent='打开'
+    open.onclick=async()=>{
+      try{
+        await applyDraft(record.value)
+        $('draftDialog').close();notify('已打开草稿「'+title.textContent+'」')
+      }catch(e){error(e)}
+    }
+    remove.textContent='删除';remove.className='danger'
+    remove.onclick=async()=>{
+      if(!confirm('确定删除这个草稿吗？此操作无法撤销。'))return
+      try{
+        await new Promise((resolve,reject)=>{
+          const tx=db.transaction('draft','readwrite')
+          tx.objectStore('draft').delete(record.key)
+          tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)
+        })
+        await renderDrafts();notify('草稿已删除')
+      }catch(e){error(e)}
+    }
+    item.append(meta,open,remove);holder.append(item)
+  })
+}
+$('drafts').onclick=async()=>{
+  if(!db){notify('当前浏览器无法使用草稿箱');return}
+  $('draftName').value=''
+  $('draftDialog').showModal()
+  try{await renderDrafts()}catch(e){error(e)}
+}
+$('saveDraft').onclick=async()=>{
+  if(!db)return
+  const payload=draftPayload($('draftName').value)
+  try{
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction('draft','readwrite')
+      tx.objectStore('draft').put(payload,'saved:'+payload.createdAt+':'+crypto.randomUUID())
+      tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)
+    })
+    $('draftName').value=''
+    await renderDrafts();notify('当前作品已保存到草稿箱')
+  }catch(e){error(e)}
+}
 function change(fn){
-  undo.push(typeof structuredClone==='function'?structuredClone(cells):JSON.parse(JSON.stringify(cells)));if(undo.length>20)undo.shift()
+  undo.push(cloneCells(cells));if(undo.length>20)undo.shift()
   redo=[];fn();refresh();save()
 }
 function historyStep(from,to){
@@ -670,7 +796,8 @@ function scope(one){
   tabs[0].classList.toggle('active',!one);tabs[1].classList.toggle('active',one)
   tabs[1].textContent='第 '+pad(index+1)+' 格 · 单张'
   $('png').querySelector('small').textContent=(one?'1080 × 1440':'3240 × 4320')+' px · 完整末帧'
-  $('mp4').querySelector('small').textContent=(one?'1080 × 1440':'1620 × 2160')+' px · '+(lengthOf(one?[current()]:cells)/30).toFixed(1)+' 秒 · 30 fps'
+  const videoSize=mobileMode?'720 × 960':'1080 × 1440'
+  $('mp4').querySelector('small').textContent=videoSize+' px · '+(lengthOf(one?[current()]:cells)/30).toFixed(1)+' 秒 · '+(mobileMode?24:30)+' fps'
 }
 function openOutput(one){
   if(busy){notify('正在处理照片，请稍候');return}
@@ -687,11 +814,11 @@ $('mp4').onclick=()=>download(true)
 async function download(video){
   $('output').close()
   const items=oneOnly?[current()]:cells
-  const w=oneOnly?1080:video?1620:3240,canvas=canvasOf(w,w*4/3)
+  const w=video?(mobileMode?720:1080):oneOnly?1080:3240,canvas=canvasOf(w,w*4/3)
   const label=video?'正在合成动画':'正在生成完整末帧'
   controller=new AbortController()
-  const progress=p=>{
-    $('progressLabel').textContent=label+'  '+Math.floor(p*100)+'%'
+  const progress=(p,stage=label)=>{
+    $('progressLabel').textContent=stage+'  '+Math.floor(p*100)+'%'
     $('progress').querySelector('progress').value=p
   }
   progress(0);$('progress').showModal()
