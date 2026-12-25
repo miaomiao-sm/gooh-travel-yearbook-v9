@@ -1461,7 +1461,13 @@ async function downloadVideo(){
    }
   }
  }
- paint(0);stream=canvas.captureStream(30)
+ paint(0)
+ // 手动请求每一帧，避免 MediaRecorder 在画布重绘中途抓到半帧而产生花屏/重复像素。
+ // 不支持 requestFrame 的浏览器回退到固定帧率捕获。
+ stream=canvas.captureStream(0)
+ let captureTrack=stream.getVideoTracks()[0]
+ const manualCapture=typeof captureTrack?.requestFrame==='function'
+ if(!manualCapture){stream.getTracks().forEach(track=>track.stop());stream=canvas.captureStream(30);captureTrack=stream.getVideoTracks()[0]}
  const mime=['video/mp4;codecs=avc1.42001f','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(type=>MediaRecorder.isTypeSupported(type));if(!mime)throw Error('当前浏览器没有可用的视频编码器')
  recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:quality===1080?8000000:4000000});const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)}
  const result=new Promise((resolve,reject)=>{recorder.onstop=()=>resolve(new Blob(chunks,{type:mime}));recorder.onerror=()=>reject(Error('视频编码失败，请重试'))});recorder.start(250)
@@ -1469,7 +1475,9 @@ async function downloadVideo(){
  await new Promise(resolve=>{const step=()=>{
  if(job.cancelled){job.cancelled=true;return resolve()}
  const elapsed=performance.now()-start,index=Math.min(pages.length-1,Math.floor(elapsed/(hold+fold))),within=elapsed-index*(hold+fold)
- paint(index,index<pages.length-1&&within>hold?Math.min(1,(within-hold)/fold):0);update('正在制作视频 '+Math.min(100,Math.floor(elapsed/total*100))+'%',elapsed/total*100)
+ paint(index,index<pages.length-1&&within>hold?Math.min(1,(within-hold)/fold):0)
+ if(manualCapture)captureTrack.requestFrame()
+ update('正在制作视频 '+Math.min(100,Math.floor(elapsed/total*100))+'%',elapsed/total*100)
  if(elapsed>=total)resolve();else setTimeout(step,33)
  };step()})
  recorder.stop();const blob=await result
