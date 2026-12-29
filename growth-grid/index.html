@@ -741,9 +741,10 @@ function cover(ctx,photo,x,y,w,h){
 }
 function drawCell(ctx,cell,frame,sources){
   const t=template(cell),done=frame>=t.frames.length-1
-  if(!done&&sources.atlas){
+  if(!done&&sources.sheet){
     const slot=templates.indexOf(t)
-    ctx.drawImage(sources.atlas,slot%4*360,Math.floor(slot/4)*480,360,480,0,0,1080,1440)
+    // The cell clip exposes exactly one tile, without cropping a video frame.
+    ctx.drawImage(sources.sheet,-(slot%4)*1080,-Math.floor(slot/4)*1440,4320,4320)
   }else ctx.drawImage(done?t.still:sources.get(t),0,0,1080,1440)
   t.slots.forEach((p,i)=>{
     const a=pose(t,p,i,done?Infinity:frame/30)
@@ -761,7 +762,17 @@ function drawCell(ctx,cell,frame,sources){
     ctx.restore()
   })
 }
+const sheets=new WeakMap()
 function compose(canvas,cells,frame=Infinity,sources){
+  if(sources?.atlas){
+    let sheet=sheets.get(canvas)
+    if(!sheet){
+      sheet=canvasOf(1440,1440)
+      sheets.set(canvas,sheet)
+    }
+    sheet.getContext('2d',{alpha:false,willReadFrequently:true}).drawImage(sources.atlas,0,0,1440,1440)
+    sources={sheet}
+  }
   const ctx=canvas.getContext('2d',{alpha:false})
   const cols=cells.length===1?1:3
   const w=canvas.width/cols,h=canvas.height/cols
